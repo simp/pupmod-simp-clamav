@@ -41,7 +41,7 @@ describe 'clamav class' do
     # We need this for our tests to run properly!
     on client, 'puppet config set stringify_facts false'
 
-    # The clamav module drops a freshclam job into /etc/cron.daily and relies
+    # The clamav module schedules the scan with cron and relies
     # on a working cron provider.  Full EL installs ship `cronie`, but the
     # minimal container images used for Docker-based acceptance testing do not,
     # so install it here.  This is a no-op on hosts where it is already present
@@ -90,21 +90,22 @@ describe 'clamav class' do
         end
 
         # rubocop:disable RSpec/RepeatedExample
-        describe user('clam') {
-          it { is_expected.to exist }
-        }
-
-        describe group('clam') {
-          it { is_expected.to exist }
-        }
-        # rubocop:enable RSpec/RepeatedExample
-
         describe package('clamav') {
           it { is_expected.to be_installed }
         }
 
+        describe package('clamav-freshclam') {
+          it { is_expected.to be_installed }
+        }
+        # rubocop:enable RSpec/RepeatedExample
+
+        describe service('clamav-freshclam') {
+          it { is_expected.to be_enabled }
+          it { is_expected.to be_running }
+        }
+
         describe file('/etc/cron.daily/freshclam') {
-          it { is_expected.to be_file }
+          it { is_expected.not_to be_file }
         }
 
         it 'creates a crontab entry' do
@@ -138,9 +139,15 @@ describe 'clamav class' do
           apply_manifest_on(client, manifest, catch_changes: true)
         end
 
+        # rubocop:disable RSpec/RepeatedExample
         describe package('clamav') {
           it { is_expected.not_to be_installed }
         }
+
+        describe package('clamav-freshclam') {
+          it { is_expected.not_to be_installed }
+        }
+        # rubocop:enable RSpec/RepeatedExample
 
         describe file('/etc/cron.daily/freshclam') {
           it { is_expected.not_to be_file }

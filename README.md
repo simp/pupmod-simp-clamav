@@ -103,7 +103,9 @@ updates.
 
 #### freshclam
 
-To enable the `freshclam` update system, set the following via Hiera:
+To enable the `freshclam` update system, set the following via Hiera. This
+installs the `clamav-freshclam` package and runs its `clamav-freshclam`
+service:
 
 ```yaml
 ---

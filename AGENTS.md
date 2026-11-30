@@ -29,17 +29,18 @@ sets the SELinux boolean that lets the scanner read the whole filesystem. It doe
   = "don't touch anything"; `enable => false` = "actively remove/disable".
 - Calls `simplib::assert_metadata($module_name)`.
 - If `$schedule_scan` (default `true`), includes `clamav::set_schedule`.
-- If `$manage_group_and_user` (default `true`), manages the `clam` group and user
-  (**fixed uid/gid `409`**, home `/var/lib/clamav`, `/sbin/nologin`). The `clamav`
-  package `require`s them when managed.
+- If `$manage_group_and_user` (default `false`, **deprecated**), manages the `clam`
+  group and user (**fixed uid/gid `409`**, home `/var/lib/clamav`, `/sbin/nologin`).
+  The `clamav` package `require`s them when managed. The EPEL packages create
+  their own `clamupdate` user, and nothing uses `clam`.
 - Installs `package { $package_name }` (default `clamav`) — `ensure` is
   `$package_ensure` when enabled, else `absent`.
-- **Legacy cleanup:** on `x86_64`, force-removes the old `clamav.i386` and
-  `clamav-lib.i386` packages (a fix for a past multilib update issue).
+- Always ensures `/etc/cron.daily/freshclam` (the old updater cron job) is `absent`.
 - **Definition updates — two mutually exclusive mechanisms, `freshclam` wins:**
-  - If `$enable_freshclam`: installs `/etc/cron.daily/freshclam` from the static
-    `files/freshclam.cron` (runs `freshclam` to pull definitions over the internet).
-  - Else: ensures that cron file `absent`, and — if `$enable && $enable_data_rsync`
+  - If `$enable_freshclam`: installs the `clamav-freshclam` package (`absent` when
+    `$enable` is false) and runs its `clamav-freshclam` service, which pulls
+    definitions over the internet.
+  - Else: if `$enable && $enable_data_rsync`
     and `$rsync_source` is non-empty — pulls DAT files from the SIMP rsync server
     into `/var/lib/clamav` (`rsync { 'clamav': delete => true }`). This is the
     air-gapped/SIMP-managed path. `rsync_server`/`rsync_timeout` default from
@@ -63,8 +64,7 @@ scan.
   and adds a `logrotate::rule` for the scan `$logfile` (`/var/log/clamscan.log`).
 
 **`templates/clamscan_cmd.erb`** assembles the `clamscan` command string from the
-`set_schedule` parameters. **`files/freshclam.cron`** is the static daily
-definition-update script.
+`set_schedule` parameters.
 
 ## Dependencies
 
@@ -82,7 +82,6 @@ definition-update script.
 - `manifests/init.pp` — the `clamav` class (package, user/group, updates, SELinux).
 - `manifests/set_schedule.pp` — the `clamav::set_schedule` class (clamscan cron + logrotate).
 - `templates/clamscan_cmd.erb` — builds the `clamscan` command line.
-- `files/freshclam.cron` — static `/etc/cron.daily/freshclam` definition updater.
 - `spec/classes/` — rspec-puppet unit tests; `spec/fixtures/hieradata/` holds test data.
 - `spec/acceptance/suites/default/` — beaker acceptance suite; `nodesets/` holds
   the per-OS node definitions.

@@ -51,13 +51,17 @@ Data type: `Boolean`
 
 Optionally manage the clamav user and group.
 
-Default value: `true`
+* **DEPRECATED:** The EPEL packages create their own `clamupdate` user and
+  `virusgroup` group and nothing uses `clam`. Defaults to `false`; an
+  existing `clam` user and group are left in place.
+
+Default value: `false`
 
 ##### <a name="-clamav--clamav_user"></a>`clamav_user`
 
 Data type: `String`
 
-The clamav user.
+The clamav user, used only when `manage_group_and_user` is `true`.
 
 Default value: `'clam'`
 
@@ -65,7 +69,7 @@ Default value: `'clam'`
 
 Data type: `String`
 
-The clamav group.
+The clamav group, used only when `manage_group_and_user` is `true`.
 
 Default value: `'clam'`
 
@@ -81,7 +85,11 @@ Default value: `'clamav'`
 
 Data type: `Boolean`
 
-If true, will enable the freshclam cron job.
+If true, installs the `clamav-freshclam` package and runs its
+`clamav-freshclam` service, which keeps the definitions up to date.
+
+* Any `/etc/cron.daily/freshclam` job from earlier versions of this module
+  is removed.
 
 Default value: `false`
 

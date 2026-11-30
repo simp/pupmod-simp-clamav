@@ -13,17 +13,25 @@
 # @param manage_group_and_user
 #   Optionally manage the clamav user and group.
 #
+#   * **DEPRECATED:** The EPEL packages create their own `clamupdate` user and
+#     `virusgroup` group and nothing uses `clam`. Defaults to `false`; an
+#     existing `clam` user and group are left in place.
+#
 # @param clamav_user
-#   The clamav user.
+#   The clamav user, used only when `manage_group_and_user` is `true`.
 #
 # @param clamav_group
-#   The clamav group.
+#   The clamav group, used only when `manage_group_and_user` is `true`.
 #
 # @param package_name
 #   The name of clamav rpm package.
 #
 # @param enable_freshclam
-#   If true, will enable the freshclam cron job.
+#   If true, installs the `clamav-freshclam` package and runs its
+#   `clamav-freshclam` service, which keeps the definitions up to date.
+#
+#   * Any `/etc/cron.daily/freshclam` job from earlier versions of this module
+#     is removed.
 #
 # @param enable_data_rsync
 #   If true, will use the SIMP rsync subsystem to pull down clamav DAT files.
@@ -54,7 +62,7 @@
 #
 class clamav (
   Boolean       $enable                = true,
-  Boolean       $manage_group_and_user = true,
+  Boolean       $manage_group_and_user = false,
   String        $clamav_user           = 'clam',
   String        $clamav_group          = 'clam',
   String        $package_name          = 'clamav',
@@ -77,6 +85,7 @@ class clamav (
     }
 
     if $manage_group_and_user {
+      deprecation('clamav::manage_group_and_user', 'clamav::manage_group_and_user is deprecated: the clamav packages create their own clamupdate user and nothing uses the clam user', false)
       group { $clamav_group:
         ensure    => 'present',
         allowdupe => false,
@@ -105,40 +114,32 @@ class clamav (
       require => $_clamav_package_requires,
     }
 
-    # This is hackery to fix an update issue from the past.
-    if $facts['os']['hardware'] == 'x86_64' {
-      package { 'clamav.i386':
-        ensure => 'absent',
-        notify => Package['clamav-lib.i386']
-      }
-      package { 'clamav-lib.i386':
-        ensure => 'absent',
-        notify => Package[$package_name]
-      }
-    }
+    # Older versions of this module ran freshclam from cron
+    file { '/etc/cron.daily/freshclam': ensure => 'absent' }
 
     if $enable_freshclam {
-      $_fresclam_ensure = $enable ? { true => 'file', default => 'absent' }
-      file { '/etc/cron.daily/freshclam':
-        ensure => $_fresclam_ensure,
-        owner  => 'root',
-        group  => 'root',
-        mode   => '0755',
-        source => 'puppet:///modules/clamav/freshclam.cron'
+      $_freshclam_ensure = $enable ? { true => $package_ensure, default => 'absent' }
+      package { 'clamav-freshclam':
+        ensure  => $_freshclam_ensure,
+        require => Package[$package_name],
+      }
+
+      if $enable {
+        service { 'clamav-freshclam':
+          ensure  => 'running',
+          enable  => true,
+          require => Package['clamav-freshclam'],
+        }
       }
     }
-    else {
-      file { '/etc/cron.daily/freshclam': ensure => 'absent' }
-
-      if $enable and $enable_data_rsync and !empty($rsync_source) {
-        rsync { 'clamav':
-          source  => $rsync_source,
-          target  => '/var/lib/clamav',
-          server  => $rsync_server,
-          timeout => $rsync_timeout,
-          delete  => true,
-          require => Package[$package_name]
-        }
+    elsif $enable and $enable_data_rsync and !empty($rsync_source) {
+      rsync { 'clamav':
+        source  => $rsync_source,
+        target  => '/var/lib/clamav',
+        server  => $rsync_server,
+        timeout => $rsync_timeout,
+        delete  => true,
+        require => Package[$package_name]
       }
     }
 
