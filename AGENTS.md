@@ -21,7 +21,7 @@ sets the SELinux boolean that lets the scanner read the whole filesystem. It doe
   `simp_options::clamav: false` makes the module a **no-op** — importantly, it does
   *not* remove ClamAV from a system, it just stops managing it.
 - **`$enable`** (default `true`) is the second, finer toggle: it flips package
-  install vs. `absent`, the freshclam cron file, the rsync pull, and the
+  install vs. `absent`, the `clamav-freshclam` updater, the rsync pull, and the
   SELinux boolean. (The **clamscan** cron is *not* flipped directly by this
   parameter — it is toggled by `clamav::set_schedule::enable`, which merely
   *defaults* from the `clamav::enable` Hiera key; see `set_schedule` below.)
@@ -37,14 +37,17 @@ sets the SELinux boolean that lets the scanner read the whole filesystem. It doe
   `$package_ensure` when enabled, else `absent`.
 - Always ensures `/etc/cron.daily/freshclam` (the old updater cron job) is `absent`.
 - **Definition updates — two mutually exclusive mechanisms, `freshclam` wins:**
-  - If `$enable_freshclam`: installs the `clamav-freshclam` package (`absent` when
-    `$enable` is false) and runs its `clamav-freshclam` service, which pulls
-    definitions over the internet.
+  - `$enable_freshclam` is three-state (`$enable => false` forces `false`):
+    `true` installs the `clamav-freshclam` package and runs its service, which
+    pulls definitions over the internet; `false` stops and disables that
+    service (and removes the package when `$enable` is false); `undef`
+    (default) leaves it alone.
   - Else: if `$enable && $enable_data_rsync`
     and `$rsync_source` is non-empty — pulls DAT files from the SIMP rsync server
     into `/var/lib/clamav` (`rsync { 'clamav': delete => true }`). This is the
     air-gapped/SIMP-managed path. `rsync_server`/`rsync_timeout` default from
-    `simp_options::rsync::*`.
+    `simp_options::rsync::*`. The rsync path also stops and disables the
+    `clamav-freshclam` service, since its `delete => true` fights freshclam.
 - **SELinux:** when SELinux is enabled, sets the `antivirus_can_scan_system`
   boolean `on`/`off` (persistent) to match `$enable`.
 

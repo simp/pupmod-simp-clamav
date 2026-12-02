@@ -112,6 +112,10 @@ service:
 clamav::enable_freshclam: true
 ```
 
+To stop the updater, set `clamav::enable_freshclam: false`, which stops and
+disables the `clamav-freshclam` service. Leaving the key unset leaves the
+updater alone, and `clamav::enable: false` removes it.
+
 NOTE: No additional configuration of `freshclam` is currently supported. To
 update the configuration file, you will need to create your own `File`
 resource.

@@ -67,6 +67,8 @@ describe 'clamav' do
               source: 'clamav_production/',
             )
           }
+          it { is_expected.to contain_service('clamav-freshclam').with(ensure: 'stopped', enable: false) }
+          it { is_expected.not_to contain_package('clamav-freshclam') }
 
           context 'with empty rsync_source' do
             let(:params) do
@@ -77,6 +79,7 @@ describe 'clamav' do
             end
 
             it { is_expected.not_to contain_rsync('clamav') }
+            it { is_expected.not_to contain_service('clamav-freshclam') }
           end
 
           context 'with enable_freshclam => true' do
@@ -87,7 +90,7 @@ describe 'clamav' do
               }
             end
 
-            it { is_expected.to contain_service('clamav-freshclam') }
+            it { is_expected.to contain_service('clamav-freshclam').with_ensure('running') }
             it { is_expected.not_to contain_rsync('clamav') }
           end
         end
@@ -105,6 +108,19 @@ describe 'clamav' do
           it { is_expected.not_to contain_rsync('clamav') }
         end
 
+        context 'with enable_freshclam => false' do
+          let(:params) do
+            {
+              enable_freshclam: false,
+            }
+          end
+
+          it { is_expected.to contain_file('/etc/cron.daily/freshclam').with_ensure('absent') }
+          it { is_expected.to contain_service('clamav-freshclam').with(ensure: 'stopped', enable: false) }
+          it { is_expected.not_to contain_package('clamav-freshclam') }
+          it { is_expected.not_to contain_rsync('clamav') }
+        end
+
         context 'with enable => false' do
           let(:params) do
             {
@@ -114,6 +130,8 @@ describe 'clamav' do
 
           it { is_expected.to contain_package('clamav').with_ensure('absent') }
           it { is_expected.to contain_file('/etc/cron.daily/freshclam').with_ensure('absent') }
+          it { is_expected.to contain_service('clamav-freshclam').with(ensure: 'stopped', enable: false) }
+          it { is_expected.to contain_package('clamav-freshclam').with(ensure: 'absent', require: 'Service[clamav-freshclam]') }
           it { is_expected.not_to contain_rsync('clamav') }
         end
 
@@ -126,10 +144,10 @@ describe 'clamav' do
           end
 
           it { is_expected.to contain_package('clamav-freshclam').with_ensure('absent') }
-          it { is_expected.not_to contain_service('clamav-freshclam') }
+          it { is_expected.to contain_service('clamav-freshclam').with(ensure: 'stopped', enable: false) }
         end
 
-        context 'with enable => false and manage user and group false' do
+        context 'with enable => false and schedule_scan => false' do
           let(:params) do
             {
               enable: false,

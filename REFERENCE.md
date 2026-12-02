@@ -40,8 +40,10 @@ Data type: `Boolean`
 
 Disables/Enables clamav
 
-* Toggles freshclam/clamscan cronjobs, selbooleans, rsync, and package
+* Toggles the clamscan cron job, selbooleans, rsync, and package
   installation.
+* When `false`, also stops and removes the `clamav-freshclam` updater,
+  whatever `enable_freshclam` is set to.
 
 Default value: `true`
 
@@ -83,15 +85,20 @@ Default value: `'clamav'`
 
 ##### <a name="-clamav--enable_freshclam"></a>`enable_freshclam`
 
-Data type: `Boolean`
+Data type: `Optional[Boolean]`
 
-If true, installs the `clamav-freshclam` package and runs its
-`clamav-freshclam` service, which keeps the definitions up to date.
+Manage the `clamav-freshclam` updater, which keeps the definitions up to
+date from the internet.
 
+* `true`: installs the `clamav-freshclam` package and runs its
+  `clamav-freshclam` service.
+* `false`: stops and disables the `clamav-freshclam` service, if present.
+  The package is left installed.
+* `undef` (the default): leaves the updater alone.
 * Any `/etc/cron.daily/freshclam` job from earlier versions of this module
-  is removed.
+  is removed in every case.
 
-Default value: `false`
+Default value: `undef`
 
 ##### <a name="-clamav--enable_data_rsync"></a>`enable_data_rsync`
 
@@ -100,6 +107,8 @@ Data type: `Boolean`
 If true, will use the SIMP rsync subsystem to pull down clamav DAT files.
 
 * NOTE: `$enable_freshclam` takes precedence
+* The rsync copy deletes files that freshclam writes, so this also stops
+  and disables the `clamav-freshclam` service.
 
 Default value: `false`
 

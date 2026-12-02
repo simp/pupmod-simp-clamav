@@ -14,6 +14,12 @@ describe 'clamav class' do
     }
   end
 
+  let(:freshclam_off_hieradata) do
+    {
+      'clamav::enable_freshclam' => false,
+    }
+  end
+
   let(:disable_hieradata) do
     {
       'clamav::enable'           => false,
@@ -76,6 +82,15 @@ describe 'clamav class' do
       end
 
       context 'with defaults' do
+        # Simulate a node upgraded from an earlier version of this module, which
+        # installed this cron job and managed the clam user and group.
+        it 'seeds the state an earlier version of the module left behind' do
+          create_remote_file(client, '/etc/cron.daily/freshclam', "#!/bin/sh\n/usr/bin/freshclam --quiet\n")
+          on(client, 'chmod 0755 /etc/cron.daily/freshclam')
+          on(client, 'puppet resource group clam ensure=present gid=409')
+          on(client, 'puppet resource user clam ensure=present uid=409 gid=409 home=/var/lib/clamav shell=/sbin/nologin')
+        end
+
         it 'sets the context hieradata' do
           set_hieradata_on(client, default_hieradata)
         end
@@ -108,6 +123,10 @@ describe 'clamav class' do
           it { is_expected.not_to be_file }
         }
 
+        describe user('clam') {
+          it { is_expected.to exist }
+        }
+
         it 'creates a crontab entry' do
           stdout = on(client, 'crontab -l').stdout
           expect(stdout).to include('/usr/bin/clamscan -l /var/log/clamscan.log')
@@ -123,6 +142,48 @@ describe 'clamav class' do
             skip 'SELinux is not enabled on this SUT (expected under Docker)'
           end
         end
+      end
+
+      context 'with enable_freshclam unset' do
+        it 'sets the context hieradata' do
+          set_hieradata_on(client, {})
+        end
+
+        it 'works with no errors' do
+          apply_manifest_on(client, manifest, catch_failures: true)
+        end
+
+        it 'is idempotent' do
+          apply_manifest_on(client, manifest, catch_changes: true)
+        end
+
+        describe service('clamav-freshclam') {
+          it { is_expected.to be_enabled }
+          it { is_expected.to be_running }
+        }
+      end
+
+      context 'with enable_freshclam => false' do
+        it 'sets the context hieradata' do
+          set_hieradata_on(client, freshclam_off_hieradata)
+        end
+
+        it 'works with no errors' do
+          apply_manifest_on(client, manifest, catch_failures: true)
+        end
+
+        it 'is idempotent' do
+          apply_manifest_on(client, manifest, catch_changes: true)
+        end
+
+        describe service('clamav-freshclam') {
+          it { is_expected.not_to be_enabled }
+          it { is_expected.not_to be_running }
+        }
+
+        describe package('clamav-freshclam') {
+          it { is_expected.to be_installed }
+        }
       end
 
       context 'when disabled' do
