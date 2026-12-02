@@ -1,3 +1,16 @@
+* Wed Dec 02 2026 Hazel Caballero <hazel@sicura.us> - 7.2.0
+- `clamav::enable_freshclam` now installs `clamav-freshclam` and runs its
+  `clamav-freshclam` service; the daily cron job called a `freshclam` binary the
+  `clamav` package does not ship, so it never updated anything
+- `clamav::enable_freshclam` now defaults to `undef`, which leaves the updater
+  alone; `false` stops and disables the `clamav-freshclam` service, as does
+  `clamav::enable_data_rsync`, and `clamav::enable: false` also removes the
+  `clamav-freshclam` package
+- `clamav::manage_group_and_user` now defaults to `false` and is deprecated; the
+  packages create their own `clamupdate` user and nothing uses `clam`. An
+  existing `clam` user and group are left in place
+- Stop removing the `clamav.i386` and `clamav-lib.i386` packages
+
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 7.1.0
 - Add support for OpenVox 9
 - Update metadata.json dependency ranges from the Forge

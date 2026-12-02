@@ -7,28 +7,45 @@
 # @param enable
 #   Disables/Enables clamav
 #
-#   * Toggles freshclam/clamscan cronjobs, selbooleans, rsync, and package
+#   * Toggles the clamscan cron job, selbooleans, rsync, and package
 #     installation.
+#   * When `false`, also stops and removes the `clamav-freshclam` updater,
+#     whatever `enable_freshclam` is set to.
 #
 # @param manage_group_and_user
 #   Optionally manage the clamav user and group.
 #
+#   * **DEPRECATED:** The EPEL packages create their own `clamupdate` user and
+#     `virusgroup` group and nothing uses `clam`. Defaults to `false`; an
+#     existing `clam` user and group are left in place.
+#
 # @param clamav_user
-#   The clamav user.
+#   The clamav user, used only when `manage_group_and_user` is `true`.
 #
 # @param clamav_group
-#   The clamav group.
+#   The clamav group, used only when `manage_group_and_user` is `true`.
 #
 # @param package_name
 #   The name of clamav rpm package.
 #
 # @param enable_freshclam
-#   If true, will enable the freshclam cron job.
+#   Manage the `clamav-freshclam` updater, which keeps the definitions up to
+#   date from the internet.
+#
+#   * `true`: installs the `clamav-freshclam` package and runs its
+#     `clamav-freshclam` service.
+#   * `false`: stops and disables the `clamav-freshclam` service, if present.
+#     The package is left installed.
+#   * `undef` (the default): leaves the updater alone.
+#   * Any `/etc/cron.daily/freshclam` job from earlier versions of this module
+#     is removed in every case.
 #
 # @param enable_data_rsync
 #   If true, will use the SIMP rsync subsystem to pull down clamav DAT files.
 #
 #   * NOTE: `$enable_freshclam` takes precedence
+#   * The rsync copy deletes files that freshclam writes, so this also stops
+#     and disables the `clamav-freshclam` service.
 #
 # @param schedule_scan
 #   If true, will enable the scheduled system scan.
@@ -54,11 +71,11 @@
 #
 class clamav (
   Boolean       $enable                = true,
-  Boolean       $manage_group_and_user = true,
+  Boolean       $manage_group_and_user = false,
   String        $clamav_user           = 'clam',
   String        $clamav_group          = 'clam',
   String        $package_name          = 'clamav',
-  Boolean       $enable_freshclam      = false,
+  Optional[Boolean] $enable_freshclam  = undef,
   Boolean       $enable_data_rsync     = false,
   Boolean       $schedule_scan         = true,
   # This needs to allow empty strings for follow on logic
@@ -77,6 +94,7 @@ class clamav (
     }
 
     if $manage_group_and_user {
+      simplib::deprecation('clamav::manage_group_and_user', 'clamav::manage_group_and_user is deprecated: the clamav packages create their own clamupdate user and nothing uses the clam user')
       group { $clamav_group:
         ensure    => 'present',
         allowdupe => false,
@@ -105,40 +123,48 @@ class clamav (
       require => $_clamav_package_requires,
     }
 
-    # This is hackery to fix an update issue from the past.
-    if $facts['os']['hardware'] == 'x86_64' {
-      package { 'clamav.i386':
-        ensure => 'absent',
-        notify => Package['clamav-lib.i386']
+    # Older versions of this module ran freshclam from cron
+    file { '/etc/cron.daily/freshclam': ensure => 'absent' }
+
+    # enable => false turns the updater off, whatever enable_freshclam says
+    $_freshclam = $enable ? { true => $enable_freshclam, default => false }
+    $_rsync = $enable and $enable_data_rsync and $_freshclam != true and !empty($rsync_source)
+
+    if $_freshclam == true {
+      package { 'clamav-freshclam':
+        ensure  => $package_ensure,
+        require => Package[$package_name],
       }
-      package { 'clamav-lib.i386':
-        ensure => 'absent',
-        notify => Package[$package_name]
+
+      service { 'clamav-freshclam':
+        ensure  => 'running',
+        enable  => true,
+        require => Package['clamav-freshclam'],
       }
     }
-
-    if $enable_freshclam {
-      $_fresclam_ensure = $enable ? { true => 'file', default => 'absent' }
-      file { '/etc/cron.daily/freshclam':
-        ensure => $_fresclam_ensure,
-        owner  => 'root',
-        group  => 'root',
-        mode   => '0755',
-        source => 'puppet:///modules/clamav/freshclam.cron'
+    elsif $_freshclam == false or $_rsync {
+      # A no-op when the unit isn't installed
+      service { 'clamav-freshclam':
+        ensure => 'stopped',
+        enable => false,
       }
-    }
-    else {
-      file { '/etc/cron.daily/freshclam': ensure => 'absent' }
 
-      if $enable and $enable_data_rsync and !empty($rsync_source) {
-        rsync { 'clamav':
-          source  => $rsync_source,
-          target  => '/var/lib/clamav',
-          server  => $rsync_server,
-          timeout => $rsync_timeout,
-          delete  => true,
-          require => Package[$package_name]
+      unless $enable {
+        package { 'clamav-freshclam':
+          ensure  => 'absent',
+          require => Service['clamav-freshclam'],
         }
+      }
+    }
+
+    if $_rsync {
+      rsync { 'clamav':
+        source  => $rsync_source,
+        target  => '/var/lib/clamav',
+        server  => $rsync_server,
+        timeout => $rsync_timeout,
+        delete  => true,
+        require => Package[$package_name]
       }
     }
 

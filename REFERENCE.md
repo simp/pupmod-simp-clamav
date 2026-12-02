@@ -40,8 +40,10 @@ Data type: `Boolean`
 
 Disables/Enables clamav
 
-* Toggles freshclam/clamscan cronjobs, selbooleans, rsync, and package
+* Toggles the clamscan cron job, selbooleans, rsync, and package
   installation.
+* When `false`, also stops and removes the `clamav-freshclam` updater,
+  whatever `enable_freshclam` is set to.
 
 Default value: `true`
 
@@ -51,13 +53,17 @@ Data type: `Boolean`
 
 Optionally manage the clamav user and group.
 
-Default value: `true`
+* **DEPRECATED:** The EPEL packages create their own `clamupdate` user and
+  `virusgroup` group and nothing uses `clam`. Defaults to `false`; an
+  existing `clam` user and group are left in place.
+
+Default value: `false`
 
 ##### <a name="-clamav--clamav_user"></a>`clamav_user`
 
 Data type: `String`
 
-The clamav user.
+The clamav user, used only when `manage_group_and_user` is `true`.
 
 Default value: `'clam'`
 
@@ -65,7 +71,7 @@ Default value: `'clam'`
 
 Data type: `String`
 
-The clamav group.
+The clamav group, used only when `manage_group_and_user` is `true`.
 
 Default value: `'clam'`
 
@@ -79,11 +85,20 @@ Default value: `'clamav'`
 
 ##### <a name="-clamav--enable_freshclam"></a>`enable_freshclam`
 
-Data type: `Boolean`
+Data type: `Optional[Boolean]`
 
-If true, will enable the freshclam cron job.
+Manage the `clamav-freshclam` updater, which keeps the definitions up to
+date from the internet.
 
-Default value: `false`
+* `true`: installs the `clamav-freshclam` package and runs its
+  `clamav-freshclam` service.
+* `false`: stops and disables the `clamav-freshclam` service, if present.
+  The package is left installed.
+* `undef` (the default): leaves the updater alone.
+* Any `/etc/cron.daily/freshclam` job from earlier versions of this module
+  is removed in every case.
+
+Default value: `undef`
 
 ##### <a name="-clamav--enable_data_rsync"></a>`enable_data_rsync`
 
@@ -92,6 +107,8 @@ Data type: `Boolean`
 If true, will use the SIMP rsync subsystem to pull down clamav DAT files.
 
 * NOTE: `$enable_freshclam` takes precedence
+* The rsync copy deletes files that freshclam writes, so this also stops
+  and disables the `clamav-freshclam` service.
 
 Default value: `false`
 
