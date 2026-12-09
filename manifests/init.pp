@@ -79,7 +79,7 @@ class clamav (
   Boolean       $enable_data_rsync     = false,
   Boolean       $schedule_scan         = true,
   # This needs to allow empty strings for follow on logic
-  String        $rsync_source          = "clamav_${facts['environment']}/",
+  String        $rsync_source          = "clamav_${server_facts['environment']}/",
   Simplib::Host $rsync_server          = simplib::lookup('simp_options::rsync::server', { 'default_value' => '127.0.0.1' }),
   Integer       $rsync_timeout         = simplib::lookup('simp_options::rsync::timeout', { 'default_value' => 2 }),
   String[1]     $package_ensure        = simplib::lookup('simp_options::package_ensure', { 'default_value' => 'installed' }),

@@ -1,3 +1,6 @@
+* Wed Dec 09 2026 Hazel Caballero <hazel@sicura.us> - 7.2.1
+- Fix the default `clamav
+
 * Wed Dec 02 2026 Hazel Caballero <hazel@sicura.us> - 7.2.0
 - `clamav::enable_freshclam` now installs `clamav-freshclam` and runs its
   `clamav-freshclam` service; the daily cron job called a `freshclam` binary the
