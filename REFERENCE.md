@@ -131,7 +131,7 @@ The rsync server source path for the clamav definitions.
 
 * Setting this parameter to an empty String will disable the clamav rsync.
 
-Default value: `"clamav_${facts['environment']}/"`
+Default value: `"clamav_${server_facts['environment']}/"`
 
 ##### <a name="-clamav--rsync_server"></a>`rsync_server`
 
